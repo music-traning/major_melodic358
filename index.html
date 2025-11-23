@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guitar Scale Command v21 - Strategic Hold</title>
+    <style>
+        /* --- MUSICIAN UI THEME --- */
+        :root {
+            --bg-color: #121214;
+            --panel-color: #1e1e24;
+            --accent-color: #00ff9d; /* Mint Green */
+            --warn-color: #ffaa00;
+            --lcd-bg: #0a0a0a;
+            --lcd-text: #00d4ff;
+            --text-main: #b0b0b0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Roboto Mono', 'Consolas', monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        /* HEADER */
+        h1 {
+            color: var(--accent-color);
+            font-size: 1.5rem;
+            letter-spacing: 3px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 15px rgba(0, 255, 157, 0.4);
+            text-transform: uppercase;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+            width: 100%;
+            max-width: 1000px;
+            text-align: center;
+        }
+
+        /* RACK CONTAINER */
+        .rack-container {
+            background: var(--panel-color);
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            max-width: 1000px;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 20px;
+        }
+
+        .control-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 0.7rem; color: #666; text-transform: uppercase; font-weight: bold; letter-spacing: 1px; }
+
+        select, input[type="number"] {
+            background: #000;
+            color: var(--accent-color);
+            border: 1px solid #444;
+            padding: 8px 12px;
+            font-family: inherit;
+            font-size: 1rem;
+            border-radius: 4px;
+            outline: none;
+            min-width: 120px;
+        }
+        select:focus, input:focus { border-color: var(--accent-color); }
+
+        /* LCD PANEL */
+        .lcd-panel {
+            background: var(--lcd-bg);
+            border: 2px inset #333;
+            border-radius: 4px;
+            padding: 10px 20px;
+            min-width: 260px;
+            text-align: center;
+            position: relative;
+        }
+        .beat-led {
+            width: 12px; height: 12px; background: #333; border-radius: 50%;
+            position: absolute; top: 10px; right: 10px;
+            box-shadow: inset 0 0 2px #000;
+        }
+        .beat-led.on { background: #ff0055; box-shadow: 0 0 15px #ff0055; }
+        
+        .lcd-main { color: var(--lcd-text); font-size: 1.8rem; font-weight: bold; text-shadow: 0 0 8px rgba(0, 212, 255, 0.6); }
+        .lcd-sub { color: #666; font-size: 0.8rem; margin-top: 5px; }
+
+        /* BUTTONS */
+        .btn-main {
+            background: linear-gradient(180deg, #333, #222);
+            color: #fff;
+            border: 1px solid #555;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            text-transform: uppercase;
+            min-width: 80px;
+        }
+        .btn-main:hover { border-color: #666; }
+        .btn-main:active { transform: translateY(2px); }
+        
+        #btnStart.active {
+            background: linear-gradient(180deg, var(--accent-color), #00cc7a);
+            color: #000;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 20px rgba(0, 255, 157, 0.4);
+        }
+
+        /* Auto Key Toggle Style */
+        #btnAutoKey { border-color: var(--warn-color); color: var(--warn-color); }
+        #btnAutoKey.active { 
+            background: var(--warn-color); 
+            color: #000; 
+            box-shadow: 0 0 10px var(--warn-color);
+        }
+
+        /* CANVAS */
+        .canvas-frame {
+            background: #050505;
+            border: 4px solid #333;
+            border-radius: 8px;
+            box-shadow: inset 0 0 60px #000;
+            overflow-x: auto;
+            max-width: 100%;
+        }
+        canvas { display: block; cursor: pointer; }
+
+        /* SLIDER */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; margin-top:5px; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%;
+            background: var(--accent-color); cursor: pointer; margin-top: -6px;
+            box-shadow: 0 0 10px var(--accent-color);
+        }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: #444; }
+
+        /* FOOTER */
+        footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #333;
+            color: #666;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+        footer a {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin-left: 5px;
+        }
+        footer a:hover {
+            text-shadow: 0 0 10px var(--accent-color);
+            color: #fff;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Guitar Scale Command</h1>
+
+    <div class="rack-container">
+        <div class="control-group">
+            <label>KEY</label>
+            <select id="selKey"></select>
+        </div>
+        <div class="control-group">
+            <label>SCALE</label>
+            <select id="selScale">
+                <option value="major">Major Scale</option>
+                <option value="melodic_minor">Melodic Minor</option>
+            </select>
+        </div>
+
+        <div class="lcd-panel">
+            <div class="beat-led" id="beatLed"></div>
+            <div class="lcd-main" id="lcdMain">READY</div>
+            <div class="lcd-sub" id="lcdSub">Key: C / Start: Root</div>
+        </div>
+
+        <div class="control-group">
+            <label>START DEGREE</label>
+            <select id="selStart">
+                <option value="0">Root (1st)</option>
+                <option value="2">2nd</option>
+                <option value="3">m3 (Minor)</option>
+                <option value="4">M3 (Major)</option>
+                <option value="5">4th</option>
+                <option value="7">5th</option>
+                <option value="9">6th</option>
+                <option value="11">7th</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label>BPM / METRONOME</label>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <input type="range" id="rngBpm" min="40" max="200" value="60" style="width:80px;">
+                <span id="valBpm" style="color:var(--accent-color); font-weight:bold; font-size:0.9rem;">60</span>
+            </div>
+            <select id="selRhythm" style="margin-top:5px;">
+                <option value="offbeat" selected>Off-Beat (裏)</option>
+                <option value="onbeat">On-Beat (表)</option>
+            </select>
+        </div>
+
+        <div class="control-group" style="flex-direction:row; gap:10px; align-self:flex-end;">
+            <button id="btnAutoKey" class="btn-main active">AUTO KEY: ON</button>
+            <button id="btnNext" class="btn-main" style="border-color:#00d4ff; color:#00d4ff; background:transparent;">+4th</button>
+            <button id="btnStart" class="btn-main" style="width:100px;">PLAY</button>
+        </div>
+    </div>
+
+    <div class="canvas-frame">
+        <canvas id="cvs" width="1100" height="240"></canvas>
+    </div>
+
+    <footer>
+        Special Thanks To <a href="https://toshikinunokawa.com/online-salon/" target="_blank">Toshiki Nunokawa Salon</a>
+    </footer>
+
+<script>
+/**
+ * GUITAR SCALE COMMAND v21
+ * Feature: Auto Modulation Toggle (Stay in Key mode)
+ */
+
+// --- 1. CONSTANTS & DATA ---
+const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const DEGREE_NAMES = ["R", "m2", "M2", "m3", "M3", "P4", "b5", "P5", "m6", "M6", "m7", "M7"];
+const STRINGS = [64, 59, 55, 50, 45, 40]; 
+const SCALES = {
+    major:          [0, 2, 4, 5, 7, 9, 11],
+    melodic_minor:  [0, 2, 3, 5, 7, 9, 11]
+};
+const FRET_COUNT = 15;
+
+// --- 2. STATE ---
+let state = {
+    key: 0, // 0=C
+    scaleType: 'major',
+    bpm: 60,
+    rhythmType: 'offbeat',
+    startDegree: 0,
+    autoModulate: true, // NEW: Auto Key Change On/Off
+    
+    isPlaying: false,
+    
+    sequence: [],
+    seqIndex: 0,
+    beatCount: 0,
+    
+    activeDegree: -1,
+    activeMidi: -1
+};
+
+let audioCtx = null;
+let timeoutId = null;
+
+// --- 3. INIT & EVENTS ---
+const selKey = document.getElementById('selKey');
+NOTES.forEach((n, i) => {
+    let opt = document.createElement('option');
+    opt.value = i; opt.text = n; selKey.appendChild(opt);
+});
+
+const updateAll = () => { 
+    generateSequence(); 
+    drawBoard(); 
+    
+    let degName = "Root";
+    let sel = document.getElementById('selStart');
+    if(sel.selectedIndex >= 0) degName = sel.options[sel.selectedIndex].text;
+    
+    updateLCD("READY", `Key: ${NOTES[state.key]} / Start: ${degName}`);
+};
+
+// Listeners
+selKey.addEventListener('change', e => { state.key = parseInt(e.target.value); updateAll(); });
+document.getElementById('selScale').addEventListener('change', e => { state.scaleType = e.target.value; updateAll(); });
+document.getElementById('selStart').addEventListener('change', e => { state.startDegree = parseInt(e.target.value); updateAll(); });
+document.getElementById('rngBpm').addEventListener('input', e => { 
+    state.bpm = parseInt(e.target.value); 
+    document.getElementById('valBpm').innerText = state.bpm;
+});
+document.getElementById('selRhythm').addEventListener('change', e => { state.rhythmType = e.target.value; });
+
+// Transport Buttons
+document.getElementById('btnStart').addEventListener('click', togglePlay);
+document.getElementById('btnNext').addEventListener('click', () => {
+    state.key = (state.key + 5) % 12;
+    selKey.value = state.key;
+    updateAll();
+});
+
+// Auto Key Toggle
+const btnAuto = document.getElementById('btnAutoKey');
+btnAuto.addEventListener('click', () => {
+    state.autoModulate = !state.autoModulate;
+    if (state.autoModulate) {
+        btnAuto.classList.add('active');
+        btnAuto.innerText = "AUTO KEY: ON";
+    } else {
+        btnAuto.classList.remove('active');
+        btnAuto.innerText = "AUTO KEY: OFF"; // Stay mode
+    }
+});
+
+// Click Test
+const cvs = document.getElementById('cvs');
+cvs.addEventListener('mousedown', e => {
+    let rect = cvs.getBoundingClientRect();
+    let x = e.clientX - rect.left;
+    let y = e.clientY - rect.top;
+    
+    let scaleX = cvs.width / rect.width;
+    let scaleY = cvs.height / rect.height;
+    
+    const OFFSET_X = 60; const FRET_W = 65;
+    const OFFSET_Y = 35; const STRING_H = 30;
+
+    let s = Math.round((y * scaleY - OFFSET_Y) / STRING_H);
+    let f = Math.round((x * scaleX - OFFSET_X) / FRET_W);
+    
+    if(s >= 0 && s < 6 && f >= 0 && f <= FRET_COUNT) {
+        let midi = STRINGS[s] + f;
+        let deg = (midi % 12 - state.key + 12) % 12;
+        playTone(midi, 0.5);
+        state.activeDegree = deg; state.activeMidi = midi;
+        drawBoard();
+        setTimeout(() => { state.activeDegree = -1; state.activeMidi = -1; drawBoard(); }, 300);
+    }
+});
+
+// --- 4. LOGIC ---
+function generateSequence() {
+    let root = state.key;
+    let intervals = SCALES[state.scaleType];
+    let notes = [];
+    
+    // Scan
+    for(let s = 5; s >= 0; s--) {
+        for(let f = 0; f <= FRET_COUNT; f++) {
+            let midi = STRINGS[s] + f;
+            let deg = (midi % 12 - root + 12) % 12;
+            if(intervals.includes(deg)) {
+                notes.push({ midi: midi, deg: deg });
+            }
+        }
+    }
+    
+    // Sort & Dedupe
+    notes.sort((a,b) => a.midi - b.midi);
+    let unique = [];
+    if(notes.length > 0) {
+        unique.push(notes[0]);
+        for(let i=1; i<notes.length; i++) {
+            if(notes[i].midi !== notes[i-1].midi) unique.push(notes[i]);
+        }
+    }
+    
+    if(unique.length === 0) { state.sequence = []; return; }
+
+    // Start Note
+    let reqStart = state.startDegree;
+    if(!intervals.includes(reqStart)) reqStart = 0;
+    
+    let startIdx = unique.findIndex(n => n.deg === reqStart);
+    if(startIdx === -1) startIdx = 0;
+    
+    // 2-Octave Up
+    let startNote = unique[startIdx];
+    let limitMidi = startNote.midi + 24; 
+    let up = [];
+    for(let i = startIdx; i < unique.length; i++) {
+        if(unique[i].midi > limitMidi) break;
+        up.push(unique[i]);
+    }
+    
+    // Complete Return
+    let down = [...up].reverse();
+    if(down.length > 0) down.shift(); 
+    
+    state.sequence = up.concat(down);
+    state.seqIndex = 0;
+    state.beatCount = 0;
+}
+
+// --- 5. VISUALS ---
+function updateLCD(main, sub) {
+    if(main) document.getElementById('lcdMain').innerText = main;
+    if(sub) document.getElementById('lcdSub').innerText = sub;
+}
+
+function flashLed() {
+    let led = document.getElementById('beatLed');
+    led.classList.add('on');
+    setTimeout(() => led.classList.remove('on'), 100);
+}
+
+function drawBoard() {
+    const ctx = cvs.getContext('2d');
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    
+    const OFFSET_X = 60; const FRET_W = 65;
+    const OFFSET_Y = 35; const STRING_H = 30;
+    
+    // Fretboard
+    ctx.lineWidth = 3;
+    for(let i=0; i<=FRET_COUNT; i++) {
+        let x = OFFSET_X + i * FRET_W;
+        ctx.strokeStyle = (i===0) ? "#888" : "#333";
+        ctx.beginPath(); ctx.moveTo(x, OFFSET_Y); ctx.lineTo(x, OFFSET_Y + 5*STRING_H); ctx.stroke();
+        if([3,5,7,9,12,15].includes(i)) {
+            ctx.fillStyle = "#444"; ctx.font = "bold 14px Roboto Mono"; ctx.textAlign = "center";
+            ctx.fillText(i, x - FRET_W/2, OFFSET_Y + 5*STRING_H + 25);
+        }
+    }
+    for(let s=0; s<6; s++) {
+        let y = OFFSET_Y + s * STRING_H;
+        ctx.strokeStyle = "#666"; ctx.lineWidth = 1 + s * 0.4;
+        ctx.beginPath(); ctx.moveTo(OFFSET_X, y); ctx.lineTo(OFFSET_X + FRET_COUNT * FRET_W, y); ctx.stroke();
+    }
+    
+    // Notes
+    let root = state.key;
+    let intervals = SCALES[state.scaleType];
+    let targetDeg = state.activeDegree;
+    let targetMidi = state.activeMidi;
+    
+    for(let s=0; s<6; s++) {
+        let openMidi = STRINGS[s];
+        for(let f=0; f<=FRET_COUNT; f++) {
+            let midi = openMidi + f;
+            let deg = (midi % 12 - root + 12) % 12;
+            
+            if(intervals.includes(deg)) {
+                let x = OFFSET_X + f * FRET_W;
+                if (f === 0) x -= 5; else x -= FRET_W/2;
+                let y = OFFSET_Y + s * STRING_H;
+                
+                let isHighlight = (deg === targetDeg) || (midi === targetMidi);
+                
+                ctx.beginPath();
+                if(isHighlight) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.shadowColor = "var(--accent-color)";
+                    ctx.shadowBlur = 25;
+                    ctx.arc(x, y, 16, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = "#000";
+                } else {
+                    let color = "#00d4ff"; 
+                    if(deg === 0) color = "#ff0055"; 
+                    else if(deg === 7) color = "#ffaa00"; 
+                    else if(deg === 4 || deg === 3) color = "#00ff00";
+                    
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = color;
+                    ctx.arc(x, y, 12, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = "#000";
+                }
+                
+                ctx.font = "bold 11px Roboto Mono";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(DEGREE_NAMES[deg], x, y);
+            }
+        }
+    }
+}
+
+// --- 6. PLAYBACK ---
+function togglePlay() {
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    
+    if(state.isPlaying) {
+        state.isPlaying = false;
+        clearTimeout(timeoutId);
+        document.getElementById('btnStart').innerText = "PLAY";
+        document.getElementById('btnStart').classList.remove('active');
+        state.activeDegree = -1; state.activeMidi = -1;
+        drawBoard();
+        updateLCD("STOPPED", `Key: ${NOTES[state.key]}`);
+    } else {
+        state.isPlaying = true;
+        document.getElementById('btnStart').innerText = "STOP";
+        document.getElementById('btnStart').classList.add('active');
+        updateAll();
+        state.beatCount = 0;
+        loop();
+    }
+}
+
+function loop() {
+    if(!state.isPlaying) return;
+    
+    // Sequence End Check
+    if(state.seqIndex >= state.sequence.length) {
+        
+        if (state.autoModulate) {
+            // Change Key
+            state.key = (state.key + 5) % 12;
+            selKey.value = state.key;
+        }
+        // Else: Stay in same key
+        
+        updateAll(); 
+        state.beatCount = 0;
+        
+        setTimeout(loop, 0); 
+        return;
+    }
+    
+    let note = state.sequence[state.seqIndex];
+    
+    // Visuals
+    state.activeMidi = note.midi;
+    state.activeDegree = note.deg;
+    drawBoard();
+    updateLCD(NOTES[note.midi % 12], `${DEGREE_NAMES[note.deg]} (Beat: ${state.beatCount+1})`);
+    
+    // Audio
+    let now = audioCtx.currentTime;
+    let beatDur = 60.0 / state.bpm;
+    
+    playTone(note.midi, beatDur * 0.8, now);
+    
+    let isAccent = (state.beatCount === 0);
+    if (state.rhythmType === 'onbeat') {
+        playClick(now, isAccent);
+        setTimeout(flashLed, 0);
+    } else {
+        playClick(now + (beatDur/2), false);
+        setTimeout(flashLed, (beatDur/2)*1000);
+    }
+    
+    state.seqIndex++;
+    state.beatCount = (state.beatCount + 1) % 4;
+    
+    timeoutId = setTimeout(loop, beatDur * 1000);
+}
+
+function playTone(midi, dur, time) {
+    if(!time) time = audioCtx.currentTime;
+    let osc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 440 * Math.pow(2, (midi - 69)/12);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(0.4, time + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+    osc.start(time);
+    osc.stop(time + dur + 0.1);
+}
+
+function playClick(time, accent) {
+    let osc = audioCtx.createOscillator();
+    let gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = accent ? 1500 : 1000;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(0, time);
+    gain.gain.linearRampToValueAtTime(accent ? 0.3 : 0.15, time + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+    osc.start(time);
+    osc.stop(time + 0.1);
+}
+
+updateAll();
+
+</script>
+</body>
+</html>
